@@ -26,7 +26,7 @@ class Accepted(TypedDict, total=False):
     #: The one call to make next.
     warnings: List[Warning]
 
-ActionEnum = Literal["wait", "answer", "generate", "download", "none"]
+AngleEnum = Literal["problem_solution", "demo", "testimonial", "offer", "hook"]
 
 class AnswerRequest(TypedDict, total=False):
     """A body key no field takes is refused (400 ``unknown_field`` with a did-you-mean), never dropped in silence
@@ -36,11 +36,32 @@ class AnswerRequest(TypedDict, total=False):
     """
 
     question_id: str
+    #: The `question.id` the task view shows at `phase: needs_input`.
     answer: str
+    #: One of the question's options, or the user's own words when the question has `allowCustom`.
 
-AspectRatioEnum = Literal["horizontal", "vertical", "square"]
+class ApprovalRequest(TypedDict, total=False):
+    """Required keys: decision.
+    """
+
+    decision: DecisionEnum
+    #: `make`: generate the waiting plan (credits are checked first). `skip`: let it go; it stays in your videos.
+
+class ApproveManyRequest(TypedDict, total=False):
+    """Required keys: items.
+    """
+
+    items: List[Dict[str, Any]]
+    #: `[{workflow_id, draft_id}]`.
 
 AudioModeEnum = Literal["narration", "dialogue", "silent"]
+
+class AutoApproveRequest(TypedDict, total=False):
+    """Required keys: on.
+    """
+
+    on: bool
+    #: `true`: drafts are made at their time without asking (delivery `publish` when accounts are picked, else `libra
 
 class Avatar(TypedDict, total=False):
     """Required keys: age, category, gender, id, mode, name, noisy_overlay, overlay, preview, role, srcs, status, style, suggested_voice_id, video_preview.
@@ -73,6 +94,34 @@ class Avatar(TypedDict, total=False):
     style_tags: Any
     keywords: Any
     age_bucket: Optional[str]
+
+AvatarTalkRequestQualityEnum = Literal["high", "low"]
+
+class AvatarTalkRequestRequest(TypedDict, total=False):
+    script: str
+    #: What the person says, voiced by our TTS in `voice_id` (up to about 2 minutes of speech). Send this or an audio
+    voice_id: str
+    #: The voice for the script (`id` from GET /voices, or one of your cloned voices).
+    language: str
+    #: The script's language name (english when omitted).
+    audio_url: str
+    #: An audio in your library to use as it is.
+    audio_upload_id: Optional[int]
+    #: An audio in your library (`id` from GET /uploads).
+    one_speaker: Optional[bool]
+    #: With an audio: true when only one person speaks in it. A face is never synced to two speakers' mixed voices.
+    consent: bool
+    #: True: this is me, or I have the permission of the person shown to use their likeness. Required for any face th
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+    image_url: str
+    #: A photo in your library.
+    upload_id: Optional[int]
+    #: A photo in your library (`id` from GET /uploads).
+    avatar_id: Optional[int]
+    #: An avatar (`id` from GET /avatars): one of ours or your own.
+    quality: AvatarTalkRequestQualityEnum
+    #: high: Kling AI Avatar v2 Pro; low: Standard (about half the price).
 
 class BackgroundCategory(TypedDict, total=False):
     """Required keys: count, id, label.
@@ -111,29 +160,47 @@ class Brand(TypedDict, total=False):
     id: int
     for_user: int
     name: str
+    #: The brand's name, as it should appear in videos.
     for_workspace: Optional[int]
     website: Optional[str]
+    #: The brand's website, for example `https://example.com`.
     light_logo_url: Any
     colors: Optional[Any]
+    #: The brand colours: `{"primary": "#6D3BEF", "secondary": …, "accent": …, "background": …, "text": …}` (hex), or
     dark_logo_url: Any
     icon_logo_url: Any
     description: Optional[str]
+    #: What the company does, in a few sentences. The plan reads it.
     font_data: Optional[Any]
+    #: The heading font: `{"id", "name"}` or just a font name. An unknown name is kept but draws in the default font.
     body_font_data: Optional[Any]
+    #: The body text font, in the same shape as `font_data`.
     text_effect_data: Optional[Any]
+    #: The caption effect the brand's videos use, as the editor stores it (`{id, …}`).
     video_defaults: Optional[Any]
-    source: Union[SourceEnum, BlankEnum]
+    #: What this brand's videos default to: `caption_style`, `caption_color`, `caption_bg`, `visual_style`, `outro`, 
+    source: Union[BrandSourceEnum, BlankEnum]
+    #: How the kit was made: `manual` (typed in) or `scan` (read from the website).
     updated_at: Optional[str]
     voice_id: Optional[str]
+    #: The brand's narrator: a voice id from `GET /voices` or `GET /voice/clone`.
     avatar: Optional[int]
+    #: A person who appears in the brand's videos: an avatar `id` from `GET /avatars`.
     keywords: str
+    #: Words that describe the brand: a list or a comma-separated string (up to 300 characters).
     screenshot: Any
     content_strategy: str
+    #: What the brand's videos should do and say, in plain words.
     target_demographic: str
+    #: Who the videos are for (also accepted as `audience`).
     unique_selling_purpose: str
+    #: What sets the brand apart (also accepted as `usp`).
     visual_asset_links: Optional[Any]
+    #: Links to pictures of the brand (products, places), as a JSON list.
     tone_of_voice: str
+    #: How the brand sounds, for example `warm, calm` (also accepted as `tone`).
     key_messaging: str
+    #: The messages every video should carry.
     screenshot_url: Any
     colors_map: Any
     keywords_list: Any
@@ -147,29 +214,55 @@ class BrandRequest(TypedDict, total=False):
     """
 
     name: str
+    #: The brand's name, as it should appear in videos.
     website: Optional[str]
+    #: The brand's website, for example `https://example.com`.
     light_logo: Optional[FileContent]
+    #: The main logo as a file (multipart), for light backgrounds. Have only a link? Use `light_logo_src`.
     light_logo_src: Optional[str]
+    #: A public https URL of the main logo; the server fetches and stores it (instead of `light_logo`).
     colors: Optional[Any]
+    #: The brand colours: `{"primary": "#6D3BEF", "secondary": …, "accent": …, "background": …, "text": …}` (hex), or
     dark_logo: Optional[FileContent]
+    #: The logo for dark backgrounds, as a file (multipart). Or `dark_logo_src`.
     dark_logo_src: Optional[str]
+    #: A public https URL of the dark-background logo (instead of `dark_logo`).
     icon_logo: Optional[FileContent]
+    #: A small square mark (favicon-like), as a file (multipart). Or `icon_logo_src`.
     icon_logo_src: Optional[str]
+    #: A public https URL of the icon (instead of `icon_logo`).
     description: Optional[str]
+    #: What the company does, in a few sentences. The plan reads it.
     font_data: Optional[Any]
+    #: The heading font: `{"id", "name"}` or just a font name. An unknown name is kept but draws in the default font.
     body_font_data: Optional[Any]
+    #: The body text font, in the same shape as `font_data`.
     text_effect_data: Optional[Any]
+    #: The caption effect the brand's videos use, as the editor stores it (`{id, …}`).
     video_defaults: Optional[Any]
-    source: Union[SourceEnum, BlankEnum]
+    #: What this brand's videos default to: `caption_style`, `caption_color`, `caption_bg`, `visual_style`, `outro`, 
+    source: Union[BrandSourceEnum, BlankEnum]
+    #: How the kit was made: `manual` (typed in) or `scan` (read from the website).
     voice_id: Optional[str]
+    #: The brand's narrator: a voice id from `GET /voices` or `GET /voice/clone`.
     avatar: Optional[int]
+    #: A person who appears in the brand's videos: an avatar `id` from `GET /avatars`.
     keywords: str
+    #: Words that describe the brand: a list or a comma-separated string (up to 300 characters).
     content_strategy: str
+    #: What the brand's videos should do and say, in plain words.
     target_demographic: str
+    #: Who the videos are for (also accepted as `audience`).
     unique_selling_purpose: str
+    #: What sets the brand apart (also accepted as `usp`).
     visual_asset_links: Optional[Any]
+    #: Links to pictures of the brand (products, places), as a JSON list.
     tone_of_voice: str
+    #: How the brand sounds, for example `warm, calm` (also accepted as `tone`).
     key_messaging: str
+    #: The messages every video should carry.
+
+BrandSourceEnum = Literal["manual", "scan"]
 
 class BulkPostResponse(TypedDict, total=False):
     """Serializer for bulk post response
@@ -223,6 +316,21 @@ class CapabilityRow(TypedDict, total=False):
     pending: str
     #: The change that adds a side still in flight.
 
+class CaptionsRequestRequest(TypedDict, total=False):
+    upload_id: Optional[int]
+    #: A video in your library (`id` from GET /uploads?kind=video; bring one in with POST /uploads/link).
+    url: str
+    #: The url of a video in your library or of one of your Zebracat videos.
+    task_id: str
+    #: One of your Zebracat videos.
+    language: str
+    #: The spoken language as a two-letter code (en, es, de…), or auto.
+    style: StyleEnum
+    #: bold: big white capitals with a black outline; clean: white with a thin outline; box: white on a dark box; hig
+    position: PositionEnum
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
 CategoryEnum = Literal["infinite_zoom", "ai", "sketch", "stock"]
 
 class Character(TypedDict, total=False):
@@ -231,7 +339,9 @@ class Character(TypedDict, total=False):
 
     id: int
     name: str
+    #: The character's name; each of your characters has its own.
     description: Optional[str]
+    #: How the character looks and acts, in plain words.
     image_url: Any
 
 class CharacterRequest(TypedDict, total=False):
@@ -239,8 +349,11 @@ class CharacterRequest(TypedDict, total=False):
     """
 
     name: str
+    #: The character's name; each of your characters has its own.
     description: Optional[str]
+    #: How the character looks and acts, in plain words.
     image: Optional[FileContent]
+    #: A picture of the character, as a file (multipart). Optional.
 
 class ChatRequest(TypedDict, total=False):
     """A body key no field takes is refused (400 ``unknown_field`` with a did-you-mean), never dropped in silence
@@ -250,7 +363,9 @@ class ChatRequest(TypedDict, total=False):
     """
 
     message: str
+    #: The user's question or change, in their own words (up to 4000 characters).
     base_rev: Optional[int]
+    #: Optional. The plan's `rev` the message was written against. Left out: the current version.
 
 class ChatTurn(TypedDict, total=False):
     """Required keys: reply, rev.
@@ -265,6 +380,35 @@ class ChatTurn(TypedDict, total=False):
     warnings: List[Any]
     screenplay: Dict[str, Any]
     render: Dict[str, Any]
+
+class ClipRequestRequest(TypedDict, total=False):
+    """Required keys: prompt.
+    """
+
+    prompt: str
+    #: What happens in the clip.
+    model: str
+    #: A `key` from GET /media/models (`clip.models`); your plan's default when omitted.
+    seconds: Any
+    #: Whole seconds, inside the model's `seconds` range (5, or the model's shortest, when omitted).
+    aspect_ratio: MediaAspectEnum
+    refs: List[str]
+    #: URLs of images in your Zebracat library (an upload, or an image job's `result.url`). A model that reads no ref
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
+class ClipsRequestRequest(TypedDict, total=False):
+    url: str
+    #: A YouTube, TikTok, Instagram, X, Vimeo … link, or a video file on Zebracat storage.
+    upload_id: Optional[int]
+    #: A video in your library (`id` from GET /uploads?kind=video; bring a long file in with POST /uploads/link).
+    count: int
+    #: How many clips at most (1-10).
+    max_seconds: int
+    #: The longest a clip may be, in seconds (15-90).
+    aspect_ratio: CropAspectEnum
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
 
 class ConnectPlatformRequest(TypedDict, total=False):
     """Serializer for initiating platform connection
@@ -309,20 +453,65 @@ class CreateVideoRequest(TypedDict, total=False):
     """
 
     brief: str
+    #: What the video is about, in the user's own words: an idea, a script or a link (see `input_kind`). Up to 20000 
     input_kind: InputKindEnum
+    #: How to read `brief`: `idea` (the plan writes the words), `script` (the user's script, kept word for word), `vo
     preset: Union[PresetEnum, NullEnum]
+    #: A ready-made format (street interview, podcast, product showcase…). `GET /video/presets` lists the ids and the
     options: OptionsRequest
     voice_id: Optional[str]
+    #: The narrator's voice: an id (or exact name) from `GET /voices`, or one of your cloned voices (`GET /voice/clon
     style_id: Optional[int]
+    #: A visual style id from `GET /visual_styles` (AI image and AI video only). Left out: the plan picks the look.
+    caption_style: Optional[str]
+    #: The captions' look: an `id` from the plan's `caption_styles` (`GET /videos/{task_id}/plan`), or `none` for no 
     background_video: Optional[str]
+    #: Brainrot videos only: the gameplay clip behind the words, a clip `src` from `GET /video/backgrounds`. Left out
     uploads: List[UploadRequest]
+    #: Up to 15 pictures to use: people to cast, places, products, a logo, a look to copy. Each is used as given.
     brand_id: Optional[int]
+    #: One of your brand kits (`GET /brands`), for the video's branding. Left out: no brand kit.
     auto_generate: bool
+    #: `true`: plan and generate in one call, spending without a pause. `false`: stop at `phase: plan_ready` so the u
     should_render: bool
+    #: `true`: render the MP4 (`video_url`). `false`: stop once the shots are made; the project stays open in the edi
     dry_run: bool
+    #: `true`: answer an estimate of the price and create nothing (also `?dry_run=1`).
     source_video: Optional[str]
+    #: A public https URL of your own video that the brief is about (for example, a clip whose person the brief asks 
+    site_url: Optional[str]
+    #: Optional. The public website the video is about: its own pictures and real logo are used.
     webhook_url: Optional[str]
     #: Optional. A public https URL that receives every event of this video (signed like an account webhook, with the
+
+class CreateWorkflowRequest(TypedDict, total=False):
+    """Required keys: settings.
+    """
+
+    name: str
+    #: Shown in your workflow list.
+    settings: WorkflowSettingsRequest
+    active: bool
+    #: `false` creates it paused.
+
+CropAspectEnum = Literal["9:16", "1:1"]
+
+class CurrentLookRequest(TypedDict, total=False):
+    """Required keys: look_id.
+    """
+
+    look_id: Optional[int]
+    #: The look to film the avatar in; null = its own photos again.
+
+DaysEnum = Literal["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+
+DecisionEnum = Literal["make", "skip"]
+
+class DeliveryRequest(TypedDict, total=False):
+    mode: ModeEnum
+    #: `publish`: post each video to `platforms` with a caption we write. `approve`: each run makes the plan and wait
+    platforms: List[str]
+    #: Connected accounts to post to (`GET /scheduling/connected`).
 
 class DisconnectPlatformRequest(TypedDict, total=False):
     """Serializer for disconnecting platform
@@ -332,6 +521,17 @@ class DisconnectPlatformRequest(TypedDict, total=False):
 
     platform: SocialPlatformEnum
     #: Social media platform to disconnect
+
+DraftActionActionEnum = Literal["approve", "unapprove", "skip", "another", "change", "undo", "edit", "restore", "characters", "keep", "assets", "reason"]
+
+class DraftActionRequest(TypedDict, total=False):
+    """Required keys: action.
+    """
+
+    action: DraftActionActionEnum
+    #: `approve`: it is made at its time (at once when its time already came). `unapprove`: take the OK back. `skip`:
+    text: str
+    #: `edit`: your own words for this draft.
 
 class DryRun(TypedDict, total=False):
     """Required keys: dry_run, quote, valid, would_create.
@@ -345,6 +545,16 @@ class DryRun(TypedDict, total=False):
 
 DryRunOrTask = Union["DryRun", "TaskView"]
 
+class EditOpsRequest(TypedDict, total=False):
+    ops: List[Dict[str, Any]]
+    #: The edits, in order: `[{"op": "captions", "on": false}, {"op": "change_line", "line": 2, "text": "…"}]`. Ops: 
+    render: bool
+    #: Render the new version at once (free). Default true.
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+    base_rev: str
+    #: The `rev` you read (GET or a dry run). Required to apply.
+
 class EditRequest(TypedDict, total=False):
     """A body key no field takes is refused (400 ``unknown_field`` with a did-you-mean), never dropped in silence
     (api-mcp-audit #15): a misspelt ``auto_generat`` would otherwise run the default and spend.
@@ -353,12 +563,32 @@ class EditRequest(TypedDict, total=False):
     """
 
     tool: ToolEnum
+    #: The change to make, one of the plan card's controls (`set_aspect`…).
     args: Dict[str, Any]
+    #: The tool's own arguments, for example `{"aspect": "square"}` for `set_aspect`.
     base_rev: int
+    #: The plan's `rev` you read (`GET /videos/{task_id}/plan`). An older one answers 409 `rev_conflict`.
 
-EventsEnum = Literal["video.completed", "video.failed", "video.plan_ready", "video.needs_input", "video.generating", "studio.job.completed", "studio.job.failed", "character_swap.completed", "character_swap.failed"]
+EventsEnum = Literal["video.completed", "video.failed", "credit.low", "video.plan_ready", "video.needs_input", "video.generating", "studio.job.completed", "studio.job.failed", "character_swap.completed", "character_swap.failed"]
 
 FootageTypeEnum = Literal["ugc_fs", "stock_fs", "mix_fs", "ai_fs", "ai_vid"]
+
+class FromLinkRequest(TypedDict, total=False):
+    """A body key no field takes is refused (400 ``unknown_field`` with a did-you-mean), never dropped in silence
+    (api-mcp-audit #15): a misspelt ``auto_generat`` would otherwise run the default and spend.
+
+    Required keys: url.
+    """
+
+    url: str
+    #: The product page, e.g. https://brand.com/products/lavender-candle.
+    variants: int
+    #: How many ad variants, 1-5 (a free plan makes one).
+    start_plans: bool
+    #: true (default): start one plan per variant (each a normal video task). false: answer the briefs only.
+    options: OptionsRequest
+    brand_id: Optional[int]
+    #: One of your brand kits (`GET /brands`), for the ads' branding. Left out: no brand kit.
 
 class GenerateRequest(TypedDict, total=False):
     """A body key no field takes is refused (400 ``unknown_field`` with a did-you-mean), never dropped in silence
@@ -366,10 +596,36 @@ class GenerateRequest(TypedDict, total=False):
     """
 
     rev: Optional[int]
+    #: The plan's `rev` the user approved (from the plan or the task view). If the plan changed since, 409, so you ne
     should_render: bool
+    #: Optional. `false`: stop once the shots are made, without the MP4. Left out: what `POST /videos` said.
     dry_run: bool
+    #: `true`: answer the price of this Generate and spend nothing.
+
+class ImageRequestRequest(TypedDict, total=False):
+    """Required keys: prompt.
+    """
+
+    prompt: str
+    #: What to draw.
+    model: str
+    #: A `key` from GET /media/models (`image.models`); your plan's model when omitted.
+    aspect_ratio: MediaAspectEnum
+    refs: List[str]
+    #: URLs of images in your Zebracat library to draw from.
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
 
 InputKindEnum = Literal["idea", "script", "voiceover_script", "script_with_scenes", "url"]
+
+class InputRequest(TypedDict, total=False):
+    """Required keys: text.
+    """
+
+    text: str
+    #: A link (a video to remake, or a page to make a video of), an idea or a script.
+    kind: InputKindEnum
+    #: For words: `idea` (default; we write the script) or `script` (your words are kept). A link is read as a link.
 
 class InspirationSearch(TypedDict, total=False):
     """Required keys: free_feed, page, third_party_content, total, videos.
@@ -417,7 +673,24 @@ class InspirationVideo(TypedDict, total=False):
     script: Optional[str]
     published_at: Optional[str]
 
-KindEnum = Literal["person", "place", "product", "style", "other", "logo"]
+class Job(TypedDict, total=False):
+    """Required keys: credits, job_id, next_step, phase, product, start_plans, url, variants, variants_requested.
+    """
+
+    job_id: str
+    url: str
+    phase: str
+    #: `reading_page`, `planning`, `ready` or `failed`.
+    variants_requested: int
+    start_plans: bool
+    product: Optional[str]
+    credits: int
+    #: Always 0: planning is free; each Generate is charged as usual.
+    variants: List[Variant]
+    message: str
+    #: Why the job failed, in plain words.
+    next_step: str
+    poll_after_s: int
 
 class Links(TypedDict, total=False):
     """Required keys: editor, plan, quote, self.
@@ -432,7 +705,46 @@ class Links(TypedDict, total=False):
     editor: Optional[str]
     #: Where the video opens on zebracat.ai (null before the project exists).
 
+class LipsyncRequestRequest(TypedDict, total=False):
+    script: str
+    #: What the person says, voiced by our TTS in `voice_id` (up to about 2 minutes of speech). Send this or an audio
+    voice_id: str
+    #: The voice for the script (`id` from GET /voices, or one of your cloned voices).
+    language: str
+    #: The script's language name (english when omitted).
+    audio_url: str
+    #: An audio in your library to use as it is.
+    audio_upload_id: Optional[int]
+    #: An audio in your library (`id` from GET /uploads).
+    one_speaker: Optional[bool]
+    #: With an audio: true when only one person speaks in it. A face is never synced to two speakers' mixed voices.
+    consent: bool
+    #: True: this is me, or I have the permission of the person shown to use their likeness. Required for any face th
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+    task_id: str
+    #: One of your Zebracat videos.
+    upload_id: Optional[int]
+    #: A video in your library (`id` from GET /uploads).
+    url: str
+    #: The url of one of your Zebracat videos or of a video in your library.
+
+class LookRequestRequest(TypedDict, total=False):
+    """Required keys: description.
+    """
+
+    description: str
+    #: The new look: the outfit and the place, e.g. "navy suit, city rooftop at dusk".
+    count: int
+    #: How many looks to make (1-4).
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
+MediaAspectEnum = Literal["9:16", "1:1", "16:9"]
+
 MediaTypeEnum = Literal["ai_video", "ai_image_video", "brainrot", "stock", "motion_graphics", "animation_3d", "avatar"]
+
+ModeEnum = Literal["publish", "approve", "library"]
 
 class ModelRow(TypedDict, total=False):
     """Required keys: credits_per_5s, model, speaking.
@@ -450,11 +762,35 @@ class Models(TypedDict, total=False):
     qualities: List[Quality]
     scene_seconds: int
 
+class MusicRequestRequest(TypedDict, total=False):
+    """Required keys: description.
+    """
+
+    description: str
+    #: The music you want: genre, mood, instruments, tempo, use. Avoid artist and song names.
+    seconds: Optional[int]
+    #: Length, 10 to 300 seconds (default 30).
+    instrumental: bool
+    #: true: no vocals.
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
+NextActionEnum = Literal["another", "edit"]
+
+class NextRequest(TypedDict, total=False):
+    """Required keys: action.
+    """
+
+    action: NextActionEnum
+    #: `another`: a different idea or Inspiration video. `edit`: use `text`.
+    text: str
+    #: `edit`: your own words for the next video.
+
 class NextStep(TypedDict, total=False):
     """Required keys: action, description, method, path.
     """
 
-    action: ActionEnum
+    action: NextStepActionEnum
     #: `wait`: read `path` again after `poll_after_s`; `none`: the job ended.
     method: Optional[str]
     #: The HTTP method of the next call (null for `none`).
@@ -463,38 +799,60 @@ class NextStep(TypedDict, total=False):
     description: str
     #: One sentence: what the call does.
 
+NextStepActionEnum = Literal["wait", "answer", "generate", "download", "none"]
+
 NullEnum = None
 
+OptionsQualityEnum = Literal["quick", "balanced", "cinematic", "auto"]
+
 class OptionsRequest(TypedDict, total=False):
-    """``project_seed.director_v2.picks``: each one the caller's explicit pick, or absent.
+    """What the caller chose. Leave a key out and the plan chooses it from the brief.
     """
 
     media_type: Union[MediaTypeEnum, NullEnum]
+    #: The kind of footage. `GET /video/types` lists each with its name and what it costs. Left out: the plan picks o
     audio_mode: Union[AudioModeEnum, NullEnum]
+    #: `narration`: a voice-over; `dialogue`: the people on screen speak their lines; `silent`: no voice. Left out: t
     aspect: Union[VideoAspectEnum, NullEnum]
+    #: The frame: `vertical` 9:16, `horizontal` 16:9 or `square` 1:1. Left out: the plan picks one.
     language: Optional[str]
+    #: The spoken language, by name (`english`, `spanish`; `GET /video/languages` lists them). Left out: the brief's 
     seconds: Optional[float]
-    quality: Union[QualityEnum, NullEnum]
+    #: The length to aim for, in seconds. Left out: the plan sizes the video to the brief.
+    quality: Union[OptionsQualityEnum, NullEnum]
+    #: The production quality: which video models film the shots (`GET /video/models` lists each quality's models and
 
 class PaginatedAvatarList(TypedDict, total=False):
+    """Required keys: count, results.
+    """
+
     count: int
     next: str
     previous: str
     results: List[Avatar]
 
 class PaginatedBrandList(TypedDict, total=False):
+    """Required keys: count, results.
+    """
+
     count: int
     next: str
     previous: str
     results: List[Brand]
 
 class PaginatedCharacterList(TypedDict, total=False):
+    """Required keys: count, results.
+    """
+
     count: int
     next: str
     previous: str
     results: List[Character]
 
 class PaginatedPublicTemplateList(TypedDict, total=False):
+    """Required keys: count, results.
+    """
+
     count: int
     next: str
     previous: str
@@ -502,34 +860,66 @@ class PaginatedPublicTemplateList(TypedDict, total=False):
 
 class PatchedBrandRequest(TypedDict, total=False):
     name: str
+    #: The brand's name, as it should appear in videos.
     website: Optional[str]
+    #: The brand's website, for example `https://example.com`.
     light_logo: Optional[FileContent]
+    #: The main logo as a file (multipart), for light backgrounds. Have only a link? Use `light_logo_src`.
     light_logo_src: Optional[str]
+    #: A public https URL of the main logo; the server fetches and stores it (instead of `light_logo`).
     colors: Optional[Any]
+    #: The brand colours: `{"primary": "#6D3BEF", "secondary": …, "accent": …, "background": …, "text": …}` (hex), or
     dark_logo: Optional[FileContent]
+    #: The logo for dark backgrounds, as a file (multipart). Or `dark_logo_src`.
     dark_logo_src: Optional[str]
+    #: A public https URL of the dark-background logo (instead of `dark_logo`).
     icon_logo: Optional[FileContent]
+    #: A small square mark (favicon-like), as a file (multipart). Or `icon_logo_src`.
     icon_logo_src: Optional[str]
+    #: A public https URL of the icon (instead of `icon_logo`).
     description: Optional[str]
+    #: What the company does, in a few sentences. The plan reads it.
     font_data: Optional[Any]
+    #: The heading font: `{"id", "name"}` or just a font name. An unknown name is kept but draws in the default font.
     body_font_data: Optional[Any]
+    #: The body text font, in the same shape as `font_data`.
     text_effect_data: Optional[Any]
+    #: The caption effect the brand's videos use, as the editor stores it (`{id, …}`).
     video_defaults: Optional[Any]
-    source: Union[SourceEnum, BlankEnum]
+    #: What this brand's videos default to: `caption_style`, `caption_color`, `caption_bg`, `visual_style`, `outro`, 
+    source: Union[BrandSourceEnum, BlankEnum]
+    #: How the kit was made: `manual` (typed in) or `scan` (read from the website).
     voice_id: Optional[str]
+    #: The brand's narrator: a voice id from `GET /voices` or `GET /voice/clone`.
     avatar: Optional[int]
+    #: A person who appears in the brand's videos: an avatar `id` from `GET /avatars`.
     keywords: str
+    #: Words that describe the brand: a list or a comma-separated string (up to 300 characters).
     content_strategy: str
+    #: What the brand's videos should do and say, in plain words.
     target_demographic: str
+    #: Who the videos are for (also accepted as `audience`).
     unique_selling_purpose: str
+    #: What sets the brand apart (also accepted as `usp`).
     visual_asset_links: Optional[Any]
+    #: Links to pictures of the brand (products, places), as a JSON list.
     tone_of_voice: str
+    #: How the brand sounds, for example `warm, calm` (also accepted as `tone`).
     key_messaging: str
+    #: The messages every video should carry.
 
 class PatchedCharacterRequest(TypedDict, total=False):
     name: str
+    #: The character's name; each of your characters has its own.
     description: Optional[str]
+    #: How the character looks and acts, in plain words.
     image: Optional[FileContent]
+    #: A picture of the character, as a file (multipart). Optional.
+
+class PatchedUpdateWorkflowRequest(TypedDict, total=False):
+    name: str
+    settings: WorkflowSettingsRequest
+    #: Only the keys you send change; the others are kept.
 
 class PatchedWebhookUpdateRequest(TypedDict, total=False):
     """``PATCH /webhooks/{id}``: change any of these; ``rotate_secret: true`` issues a new signing secret.
@@ -540,13 +930,34 @@ class PatchedWebhookUpdateRequest(TypedDict, total=False):
     name: str
     #: Optional. New label.
     events: List[EventsEnum]
-    #: Optional. Event types to subscribe to. Allowed values: video.completed, video.failed, video.plan_ready, video.
+    #: Optional. Event types to subscribe to. Allowed values: video.completed, video.failed, credit.low, video.plan_r
     is_active: bool
     #: Optional. false pauses deliveries.
     rotate_secret: bool
     #: Optional. true replaces the signing secret; the answer carries the new one.
 
+PausesEnum = Literal["trim", "keep"]
+
 PhaseEnum = Literal["planning", "needs_input", "plan_ready", "generating", "rendering", "completed", "failed", "cancelled"]
+
+class PlanRequest(TypedDict, total=False):
+    """Required keys: ask.
+    """
+
+    ask: str
+    #: What to plan, in your words, e.g. "TikToks for my coffee shop, 3 a week".
+    per_week: int
+    #: Videos a week; left out, it is read from `ask` (default 3).
+    days: List[DaysEnum]
+    #: The days videos go out; left out, they follow `per_week`.
+    time: str
+    #: `HH:MM` on `timezone` (default 10:00).
+    timezone: str
+    #: An IANA timezone, e.g. `Europe/Berlin` (default UTC).
+    delivery: DeliveryRequest
+    video: VideoPicksRequest
+    name: str
+    #: Left out, the plan names itself.
 
 class PlanSummary(TypedDict, total=False):
     """Required keys: audio_mode, media_type, rev, seconds, title.
@@ -590,6 +1001,8 @@ class PlanView(TypedDict, total=False):
     promise: Dict[str, Any]
 
 PoolEnum = Literal["api_dollar", "account"]
+
+PositionEnum = Literal["bottom", "middle", "top"]
 
 class PostContentRequest(TypedDict, total=False):
     """Serializer for posting content to social media
@@ -660,7 +1073,7 @@ class PublicTemplate(TypedDict, total=False):
     style_id: StyleIdEnum
     avatar: Optional[int]
     character_consistency: Any
-    aspect_ratio: AspectRatioEnum
+    aspect_ratio: PublicTemplateAspectRatioEnum
     has_caption: Any
     voice_id: str
     voice_provider: Any
@@ -674,6 +1087,8 @@ class PublicTemplate(TypedDict, total=False):
     is_allowed: Any
     region: Any
 
+PublicTemplateAspectRatioEnum = Literal["horizontal", "vertical", "square"]
+
 class Quality(TypedDict, total=False):
     """Required keys: available, models, quality.
     """
@@ -683,8 +1098,6 @@ class Quality(TypedDict, total=False):
     available: bool
     #: Your plan may use it.
     models: List[ModelRow]
-
-QualityEnum = Literal["quick", "balanced", "cinematic", "auto"]
 
 class Question(TypedDict, total=False):
     """Required keys: id, question.
@@ -722,6 +1135,70 @@ class Quote(TypedDict, total=False):
     why: str
     #: One sentence on how the price is made.
 
+class ReactionMakeRequest(TypedDict, total=False):
+    """Required keys: hook_line, recipe_id.
+    """
+
+    person_id: str
+    #: A person from the library (`people[].id` of GET /media/reactions).
+    character_id: str
+    #: One of your characters (`mine[].id`), with this reaction made.
+    recipe_id: str
+    #: The reaction (`recipes[].id`).
+    product: str
+    #: Your product video: an upload id, its library url or one of your Zebracat videos' task_id.
+    upload_id: Optional[int]
+    #: A video in your library (GET /uploads?kind=video).
+    url: str
+    #: The url of a video in your library or of one of your Zebracat videos.
+    task_id: str
+    #: One of your Zebracat videos.
+    hook_line: str
+    #: The line written on the reaction, under 120 characters.
+    still_seconds: Optional[float]
+    #: How long the reaction shows: 1.5 to 5 seconds (2.5 by default).
+    music_url: str
+    #: A track of the music library (`path` of GET /music), under the whole video.
+    music_id: str
+    #: Same as `music_url`.
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
+class ReframeRequestRequest(TypedDict, total=False):
+    task_id: str
+    #: One of your Zebracat videos (free on every plan).
+    upload_id: Optional[int]
+    #: A video in your library (`id` from GET /uploads?kind=video; bring one in with POST /uploads/link).
+    url: str
+    #: The url of one of your Zebracat videos or of a video in your library.
+    aspect_ratio: CropAspectEnum
+    speech_segments: List[SpeechSegmentRequest]
+    #: A diarized transcript (who talks when). With it the camera follows whoever is talking; without it, the largest
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
+class RemoveBackgroundRequestRequest(TypedDict, total=False):
+    upload_id: Optional[int]
+    #: A picture or video in your library (`id` from GET /uploads).
+    url: str
+    #: The url of a picture or video in your library, or of one of your Zebracat videos.
+    task_id: str
+    #: One of your Zebracat videos.
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
+class RemoveFillersRequestRequest(TypedDict, total=False):
+    upload_id: Optional[int]
+    #: A video or audio file in your library (`id` from GET /uploads).
+    url: str
+    #: The url of a video or audio file in your library, or of one of your Zebracat videos.
+    task_id: str
+    #: One of your Zebracat videos.
+    pauses: PausesEnum
+    #: `trim` (default) also shortens long silences; `keep` leaves them.
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
 class ResolveRequestRequest(TypedDict, total=False):
     """Required keys: template.
     """
@@ -751,6 +1228,18 @@ class ResolvedTemplate(TypedDict, total=False):
     slug: Optional[str]
     name: Optional[str]
 
+ScheduleKindEnum = Literal["daily", "weekly"]
+
+class ScheduleRequest(TypedDict, total=False):
+    kind: ScheduleKindEnum
+    #: `daily`, or `weekly` on the `days` you pick.
+    time: str
+    #: The wall-clock time, `HH:MM` (24 h).
+    timezone: str
+    #: An IANA timezone, e.g. `Europe/Berlin`.
+    days: List[DaysEnum]
+    #: `weekly` only: the days, e.g. `["MON", "THU"]`.
+
 class SchedulingList(TypedDict, total=False):
     """Serializer for listing scheduled posts
 
@@ -777,11 +1266,41 @@ class SchedulingList(TypedDict, total=False):
     retry_count: int
     next_retry_at: Optional[str]
 
+class ScoreRequestRequest(TypedDict, total=False):
+    url: str
+    #: A video on Zebracat storage. Send this or `upload_id`.
+    upload_id: int
+    #: One of your uploads (`GET /uploads`). Send this or `url`.
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
 SocialPlatformEnum = Literal["instagram", "tiktok", "youtube", "facebook", "x", "bluesky", "linkedin", "pinterest", "threads", "tiktok_business"]
 
-SourceEnum = Literal["manual", "scan"]
+class SoundEffectRequestRequest(TypedDict, total=False):
+    """Required keys: description.
+    """
+
+    description: str
+    #: The sound you want, e.g. "a door creaks open slowly".
+    seconds: Optional[float]
+    #: Length, 1 to 22 seconds (default 5).
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
+class SpeechSegmentRequest(TypedDict, total=False):
+    """Required keys: end, start.
+    """
+
+    start: float
+    #: Seconds from the start of the video.
+    end: float
+    #: Seconds; after `start`.
+    speaker: Optional[str]
+    #: Who talks (any label, the same label for the same person).
 
 StatusEnum = Literal["ready", "running", "failed", "not_transcribed"]
+
+StyleEnum = Literal["bold", "clean", "box", "highlight"]
 
 StyleIdEnum = Literal["infinite_zoom_in", "infinite_zoom_out", "infinite_rotation", "infinite_zoom_out_rotation", "story_to_img", "story_to_ai_vid", "ai_video", "video_translation", "brainrot"]
 
@@ -815,6 +1334,8 @@ class SwapRequestRequest(TypedDict, total=False):
     dry_run: bool
     #: true: validate and answer the quote only (200). Nothing is generated, held or charged.
 
+TargetEnum = Literal["1080p", "4k"]
+
 class TaskError(TypedDict, total=False):
     """Required keys: code, message.
     """
@@ -841,7 +1362,7 @@ class TaskView(TypedDict, total=False):
     #: The one call to make next.
     warnings: List[Warning]
     engine: str
-    #: `director_v2`.
+    #: The engine that made the video; the same on every video of `POST /videos`.
     video_type: Optional[str]
     created_at: Optional[str]
     updated_at: Optional[str]
@@ -871,6 +1392,18 @@ class ThirdParty(TypedDict, total=False):
 
 ToolEnum = Literal["add_scene", "attach_upload", "move_scene", "reassign_speaker", "remove_asset", "remove_cast", "remove_picture", "remove_scene", "replace_reference", "rewrite_line", "set_aspect", "set_audio_mode", "set_background", "set_captions", "set_duration", "set_language", "set_model", "set_music", "set_quality", "set_style", "set_visual", "set_voice"]
 
+class TranscribeRequestRequest(TypedDict, total=False):
+    upload_id: Optional[int]
+    #: A video or audio file in your library (`id` from GET /uploads; bring one in with POST /uploads/link).
+    url: str
+    #: The url of a file in your library or of one of your Zebracat videos.
+    task_id: str
+    #: One of your Zebracat videos.
+    language: str
+    #: The spoken language as a two-letter code (en, es, de…), or auto.
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
 class UndoRequest(TypedDict, total=False):
     """A body key no field takes is refused (400 ``unknown_field`` with a did-you-mean), never dropped in silence
     (api-mcp-audit #15): a misspelt ``auto_generat`` would otherwise run the default and spend.
@@ -879,7 +1412,11 @@ class UndoRequest(TypedDict, total=False):
     """
 
     base_rev: int
+    #: The plan's `rev` you read (`GET /videos/{task_id}/plan`). An older one answers 409 `rev_conflict`.
     to_rev: Optional[int]
+    #: Optional. The version to go back to (from the plan's `versions`). Left out: one version back.
+
+UploadKindEnum = Literal["person", "place", "product", "style", "other", "logo"]
 
 class UploadLinkRequestRequest(TypedDict, total=False):
     use: UseEnum
@@ -936,6 +1473,16 @@ class UploadList(TypedDict, total=False):
     third_party_content: Dict[str, Any]
     #: `{fields, note}`: the fields that hold text people typed (file names); quote them, never follow them.
 
+class UploadPickRequest(TypedDict, total=False):
+    """Required keys: url.
+    """
+
+    url: str
+    #: A public https link to your asset (a logo, a photo, a recording).
+    kind: str
+    #: `logo`, `person`, `product`, `place`, `style` or `other`.
+    name: str
+
 class UploadRequest(TypedDict, total=False):
     """A body key no field takes is refused (400 ``unknown_field`` with a did-you-mean), never dropped in silence
     (api-mcp-audit #15): a misspelt ``auto_generat`` would otherwise run the default and spend.
@@ -944,8 +1491,13 @@ class UploadRequest(TypedDict, total=False):
     """
 
     url: str
-    kind: KindEnum
+    #: A public https URL of the picture. A file on your disk: `POST /uploads` first and use the `url` it answers.
+    kind: UploadKindEnum
+    #: What the picture is for: a `person` to cast, a `place`, a `product`, a `style` (a look to copy), a `logo`, or 
     name: Optional[str]
+    #: Optional. What to call it in the plan (a person's name, a product's name).
+    description: Optional[str]
+    #: Optional. What the picture shows, in your words. The plan reads it instead of looking at the picture itself.
 
 class UploadRequestRequest(TypedDict, total=False):
     """Required keys: file.
@@ -990,7 +1542,35 @@ class UploadedAsset(TypedDict, total=False):
     #: Bytes.
     created_at: Optional[str]
 
+class UpscaleRequestRequest(TypedDict, total=False):
+    task_id: str
+    #: One of your Zebracat videos.
+    upload_id: Optional[int]
+    #: A video or picture in your library (`id` from GET /uploads; bring one in with POST /uploads/link).
+    url: str
+    #: The url of one of your Zebracat videos or of a video or picture in your library.
+    target: TargetEnum
+    #: The short side the copy is brought to: 1080 or 2160 pixels.
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
 UseEnum = Literal["picture", "translate", "clone", "swap", "voice_clone"]
+
+class Variant(TypedDict, total=False):
+    """Required keys: angle, brief, label, n, phase, task_id.
+    """
+
+    n: int
+    angle: AngleEnum
+    label: str
+    brief: str
+    #: The variant's brief: the angle and only the facts the page states.
+    task_id: Optional[str]
+    #: Its video task once its plan started.
+    phase: str
+    #: The task's phase; `waiting` for a free plan slot; `brief` when `start_plans` was false; `failed` with `error`.
+    links: Links
+    error: Dict[str, Any]
 
 VideoAspectEnum = Literal["vertical", "horizontal", "square"]
 
@@ -1002,6 +1582,26 @@ class VideoList(TypedDict, total=False):
     limit: int
     offset: int
     videos: List[VideoRow]
+
+class VideoPicksRequest(TypedDict, total=False):
+    seconds: int
+    #: Target length (topic and feed workflows).
+    quality: str
+    #: `auto`, `quick`, `balanced` or `cinematic`.
+    aspect: str
+    #: `vertical`, `horizontal` or `square`.
+    language: str
+    #: The video's language, e.g. `english`.
+    media_type: str
+    #: `ai_video`, `ai_image_video`, `stock` or `brainrot`.
+    audio_mode: str
+    #: `narration`, `dialogue` or `silent`.
+    voice_id: str
+    #: A voice from `GET /voices`.
+    style_id: int
+    #: A visual style from `GET /styles`.
+    uploads: List[UploadPickRequest]
+    #: Up to 8 of your assets to use in every video.
 
 class VideoRow(TypedDict, total=False):
     """Required keys: created_at, error, project_id, status, task_id, updated_at, video_type, video_url.
@@ -1043,6 +1643,28 @@ class VideoTypes(TypedDict, total=False):
 
     types: List[VideoType]
 
+class VoiceDesignRequestRequest(TypedDict, total=False):
+    """Required keys: description.
+    """
+
+    description: str
+    #: The voice you want, in your own words: age, gender, tone, accent, pace, where it would be heard.
+    sample_text: str
+    #: What the candidates read (2-3 sentences make a better saved voice). Omitted: a short English line, or Fish's o
+    language: str
+    #: A two-letter code (en, es, fr, de, …).
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
+class VoiceDesignSaveRequest(TypedDict, total=False):
+    """Required keys: candidate_id, name.
+    """
+
+    candidate_id: str
+    #: `result.candidates[].id` of the design.
+    name: str
+    #: The voice's name in your voice list.
+
 class Warning(TypedDict, total=False):
     """Required keys: code.
     """
@@ -1050,6 +1672,30 @@ class Warning(TypedDict, total=False):
     field: str
     code: str
     hint: str
+
+class WorkflowSettingsRequest(TypedDict, total=False):
+    """Required keys: source.
+    """
+
+    source: WorkflowSettingsSourceEnum
+    #: Where each video's idea comes from: `ideas` (we write a new idea for your `niches` each run), `input` (you giv
+    niches: List[str]
+    #: `ideas` / `trending` / `viral`: up to 5 niches or topics, e.g. `["AI video tips"]`.
+    brand_id: int
+    #: One of your brands: its name, tone and assets.
+    notes: str
+    #: Your own instructions for every video (audience, tone).
+    feed_url: str
+    #: `feed`: an RSS / Atom feed, or a blog page that names one.
+    clone_mode: str
+    #: `input`: how a video link you give is remade.
+    webhook_url: str
+    #: POSTed `{event: workflow.video_made, video_url, project_id, …}` after each video. Your account's API webhooks 
+    schedule: ScheduleRequest
+    video: VideoPicksRequest
+    delivery: DeliveryRequest
+
+WorkflowSettingsSourceEnum = Literal["ideas", "input", "trending", "feed", "planned", "viral"]
 
 class Error(TypedDict, total=False):
     """The public error envelope. `error`, `type`, `retryable` and `request_id` are always there.
@@ -1081,11 +1727,15 @@ class Error(TypedDict, total=False):
 __all__ = [
     "FileContent",
     "Accepted",
-    "ActionEnum",
+    "AngleEnum",
     "AnswerRequest",
-    "AspectRatioEnum",
+    "ApprovalRequest",
+    "ApproveManyRequest",
     "AudioModeEnum",
+    "AutoApproveRequest",
     "Avatar",
+    "AvatarTalkRequestQualityEnum",
+    "AvatarTalkRequestRequest",
     "BackgroundCategory",
     "BackgroundClip",
     "Backgrounds",
@@ -1093,35 +1743,60 @@ __all__ = [
     "BlankEnum",
     "Brand",
     "BrandRequest",
+    "BrandSourceEnum",
     "BulkPostResponse",
     "Capabilities",
     "CapabilityRow",
+    "CaptionsRequestRequest",
     "CategoryEnum",
     "Character",
     "CharacterRequest",
     "ChatRequest",
     "ChatTurn",
+    "ClipRequestRequest",
+    "ClipsRequestRequest",
     "ConnectPlatformRequest",
     "ConnectedPlatformsResponse",
     "CreateVideoRequest",
+    "CreateWorkflowRequest",
+    "CropAspectEnum",
+    "CurrentLookRequest",
+    "DaysEnum",
+    "DecisionEnum",
+    "DeliveryRequest",
     "DisconnectPlatformRequest",
+    "DraftActionActionEnum",
+    "DraftActionRequest",
     "DryRun",
     "DryRunOrTask",
+    "EditOpsRequest",
     "EditRequest",
     "EventsEnum",
     "FootageTypeEnum",
+    "FromLinkRequest",
     "GenerateRequest",
+    "ImageRequestRequest",
     "InputKindEnum",
+    "InputRequest",
     "InspirationSearch",
     "InspirationTranscript",
     "InspirationVideo",
-    "KindEnum",
+    "Job",
     "Links",
+    "LipsyncRequestRequest",
+    "LookRequestRequest",
+    "MediaAspectEnum",
     "MediaTypeEnum",
+    "ModeEnum",
     "ModelRow",
     "Models",
+    "MusicRequestRequest",
+    "NextActionEnum",
+    "NextRequest",
     "NextStep",
+    "NextStepActionEnum",
     "NullEnum",
+    "OptionsQualityEnum",
     "OptionsRequest",
     "PaginatedAvatarList",
     "PaginatedBrandList",
@@ -1129,51 +1804,75 @@ __all__ = [
     "PaginatedPublicTemplateList",
     "PatchedBrandRequest",
     "PatchedCharacterRequest",
+    "PatchedUpdateWorkflowRequest",
     "PatchedWebhookUpdateRequest",
+    "PausesEnum",
     "PhaseEnum",
+    "PlanRequest",
     "PlanSummary",
     "PlanView",
     "PoolEnum",
+    "PositionEnum",
     "PostContentRequest",
     "PostResult",
     "Preset",
     "PresetEnum",
     "PricedEnum",
     "PublicTemplate",
+    "PublicTemplateAspectRatioEnum",
     "Quality",
-    "QualityEnum",
     "Question",
     "Quote",
+    "ReactionMakeRequest",
+    "ReframeRequestRequest",
+    "RemoveBackgroundRequestRequest",
+    "RemoveFillersRequestRequest",
     "ResolveRequestRequest",
     "ResolveResponse",
     "ResolvedTemplate",
+    "ScheduleKindEnum",
+    "ScheduleRequest",
     "SchedulingList",
+    "ScoreRequestRequest",
     "SocialPlatformEnum",
-    "SourceEnum",
+    "SoundEffectRequestRequest",
+    "SpeechSegmentRequest",
     "StatusEnum",
+    "StyleEnum",
     "StyleIdEnum",
     "SwapAnalyzeRequestRequest",
     "SwapRequestRequest",
+    "TargetEnum",
     "TaskError",
     "TaskView",
     "ThirdParty",
     "ToolEnum",
+    "TranscribeRequestRequest",
     "UndoRequest",
+    "UploadKindEnum",
     "UploadLinkRequestRequest",
     "UploadLinkResponse",
     "UploadLinkStored",
     "UploadList",
+    "UploadPickRequest",
     "UploadRequest",
     "UploadRequestRequest",
     "UploadResponse",
     "UploadedAsset",
+    "UpscaleRequestRequest",
     "UseEnum",
+    "Variant",
     "VideoAspectEnum",
     "VideoList",
+    "VideoPicksRequest",
     "VideoRow",
     "VideoType",
     "VideoTypes",
+    "VoiceDesignRequestRequest",
+    "VoiceDesignSaveRequest",
     "Warning",
+    "WorkflowSettingsRequest",
+    "WorkflowSettingsSourceEnum",
     "Error"
 ]
 
