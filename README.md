@@ -170,8 +170,8 @@ python scripts/generate.py --check  # CI: fails when the generated code is out o
 pytest                              # runs against a local stub server, no network
 ```
 
-`openapi/openapi.json` comes from the backend: `python manage.py spectacular --format openapi-json --file
-openapi.json` (or download `https://api.zebracat.ai/docs/openapi.json`). Copy it here, regenerate, commit both.
+`openapi/openapi.json` is the live API's document: download `https://api.zebracat.ai/docs/openapi.json`, copy it
+here, regenerate, commit both.
 
 ## Releasing
 

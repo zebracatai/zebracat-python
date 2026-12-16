@@ -3,7 +3,7 @@
 ## 0.2.0 (2026-12-08)
 
 ### Added
-- Regenerated from the PROD OpenAPI (157 operations, was 104). 53 new methods, among them:
+- Regenerated from the live OpenAPI document (157 operations, was 104). 53 new methods, among them:
   - **Media tools:** `create_image`, `create_clip`, `reframe_video`, `upscale_media`, `remove_background`,
     `add_captions`, `transcribe_media`, `remove_filler_words`, `lipsync_video`, `create_avatar_video`,
     `list_reactions`, `create_reaction_video`, `create_clips`, `generate_music`, `generate_sound_effect`,
