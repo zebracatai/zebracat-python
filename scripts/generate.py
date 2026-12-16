@@ -11,7 +11,7 @@ Standard library only. Emits:
   query parameters and body fields are keyword-only. Every call goes through ``self._request`` (hand-written in
   ``zebracat._client``), which adds auth, retries, the idempotency key and typed errors.
 
-The spec is produced by the backend (``manage.py spectacular --format openapi-json``); see the README.
+The spec is the live API's document; see the README.
 """
 
 from __future__ import annotations
@@ -34,8 +34,6 @@ EXTRA_PAID = {"purchase_credits"}
 
 #: Paid POSTs whose server replays the first answer for a repeated ``Idempotency-Key`` (24 h), so retrying one after
 #: a 5xx or a dropped connection cannot start or charge a second job. Every other POST is retried on 429 only.
-#: Source: backend ``public_apis/v2/lifecycle.py`` (create, clone, translate) and
-#: ``public_apis/video_generation_views/*`` (the v1 creators), which call ``public_apis.idempotency``.
 REPLAYS_IDEMPOTENCY_KEY = {
     "create_video",
     "clone_video",
