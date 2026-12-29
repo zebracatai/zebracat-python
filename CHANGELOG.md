@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+### Added
+- Regenerated from the live OpenAPI document (161 operations, was 157). New methods:
+  - `price_video`: about what a video costs, before you plan one.
+  - `update_post`: change the caption and hashtags of a scheduled post.
+  - `use_own_song`: use your own song for a music video.
+  - `reset_api_keys`: new values for every API key (dashboard login only).
+- New fields: `song` on `generate_music`, and the workflow settings `remake_sources`, `remake_sort`, `remake_rules`,
+  `remake_tags`, `remake_channels`, `own_accounts` and `variations_per_winner`.
+
+### Fixed
+- The README links to the page where API keys are made.
+
 ## 0.2.0 (2026-12-08)
 
 ### Added

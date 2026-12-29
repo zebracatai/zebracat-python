@@ -87,7 +87,7 @@ class GeneratedOperations:
         **Request body (all optional):**
         - `name` — A human-readable label for the key (e.g. `Production`, `Testing`). Defaults to an empty string when omitted.
 
-        A new key starts with `is_active=true`, `usage=0`, and `credit=0`. Funding the account is done separately via the Billing endpoints (`POST /api/public/credits/purchase`); the dollar balance is shared across all of the account's keys.
+        A new key starts with `is_active=true`, `usage=0`, and `credit=0`. Funding the account is done separately via the Billing endpoints (`POST /api/public/credit/purchase`); the dollar balance is shared across all of the account's keys.
 
         ``POST /api/v1/public/api_keys``
         """
@@ -175,12 +175,35 @@ class GeneratedOperations:
             request_options=request_options,
         )
 
+    def reset_api_keys(
+        self,
+        *,
+        request_options: Optional[RequestOptions] = None,
+    ) -> List[Dict[str, Any]]:
+        """Reset All API Keys
+
+        Give every API key of the account a new value. The old values stop working at once; each key keeps its id, name, limits and usage. The answer lists the account's keys with their new full `api_key` values, shown this once: store them and update your integrations.
+
+        Dashboard login only: a call made with an API key is refused (403).
+
+        ``POST /api/v1/public/api_keys/reset``
+        """
+        return self._request(
+            OPERATIONS["reset_api_keys"],
+            path={},
+            query={},
+            body=None,
+            idempotency_key=None,
+            request_options=request_options,
+        )
+
     def generate_music(
         self,
         *,
         description: str,
         seconds: Union[Optional[int], NotGiven] = NOT_GIVEN,
         instrumental: Union[bool, NotGiven] = NOT_GIVEN,
+        song: Union[Optional[SongRequest], NotGiven] = NOT_GIVEN,
         dry_run: Union[bool, NotGiven] = NOT_GIVEN,
         extra_body: Optional[Dict[str, Any]] = None,
         idempotency_key: Optional[str] = None,
@@ -188,7 +211,7 @@ class GeneratedOperations:
     ) -> Dict[str, Any]:
         """Make a music track from a description
 
-        Makes an original track (ElevenLabs Music) from your description: genre, mood, instruments, tempo. `seconds` 10 to 300 (default 30); `instrumental: true` for no vocals. Price: 30 AI credits per started minute. Held at the start, charged when the track is made, released if it fails; an API key pays dollars. Paid plans only: an OAuth login on a free or AppSumo plan answers 402 `upgrade_required`. Answers **202** with `media_id`; read GET /media/{media_id}: `result.url` is the mp3 (also saved to your library).
+        Makes an original track (ElevenLabs Music) from your description: genre, mood, instruments, tempo. `seconds` 10 to 300 (default 30); `instrumental: true` for no vocals; `song` makes a song for a music video, with your lyrics if you send them. Price: 30 AI credits per started minute. Held at the start, charged when the track is made, released if it fails; an API key pays dollars. Paid plans only: an OAuth login on a free or AppSumo plan answers 402 `upgrade_required`. Answers **202** with `media_id`; read GET /media/{media_id}: `result.url` is the mp3 (also saved to your library).
 
         `dry_run: true` (or `?dry_run=1`) validates the request and answers **200** with the quote: nothing is generated, held or charged, with any credential.
 
@@ -196,11 +219,45 @@ class GeneratedOperations:
 
         Paid: an ``Idempotency-Key`` is sent (yours, or a new one reused across this call's retries).
         """
-        body = {"description": description, "seconds": seconds, "instrumental": instrumental, "dry_run": dry_run}
+        body = {"description": description, "seconds": seconds, "instrumental": instrumental, "song": song, "dry_run": dry_run}
         if extra_body:
             body.update(extra_body)
         return self._request(
             OPERATIONS["generate_music"],
+            path={},
+            query={},
+            body=body,
+            idempotency_key=idempotency_key,
+            request_options=request_options,
+        )
+
+    def use_own_song(
+        self,
+        *,
+        url: str,
+        seconds: float,
+        start: Union[float, NotGiven] = NOT_GIVEN,
+        instrumental: Union[bool, NotGiven] = NOT_GIVEN,
+        dry_run: Union[bool, NotGiven] = NOT_GIVEN,
+        extra_body: Optional[Dict[str, Any]] = None,
+        idempotency_key: Optional[str] = None,
+        request_options: Optional[RequestOptions] = None,
+    ) -> Dict[str, Any]:
+        """Use your own song for a music video
+
+        Cuts the part you choose out of an audio file in your library and times its sung words, so a music video can be made for it. Nothing is generated and the sound is not changed. Free on every plan, up to `daily_limit` songs a day (UTC; 429 `daily_limit` past it), one at a time (429 `one_at_a_time`). Answers **202** with `media_id`; read GET /media/{media_id}: `result.url` is the mp3 (also saved to your library) and `result.song` holds its length and the time of every sung word.
+
+        `dry_run: true` (or `?dry_run=1`) validates the request and answers **200** with the quote: nothing is generated, held or charged, with any credential.
+
+        ``POST /api/v1/public/audio/song``
+
+        Paid: an ``Idempotency-Key`` is sent (yours, or a new one reused across this call's retries).
+        """
+        body = {"url": url, "start": start, "seconds": seconds, "instrumental": instrumental, "dry_run": dry_run}
+        if extra_body:
+            body.update(extra_body)
+        return self._request(
+            OPERATIONS["use_own_song"],
             path={},
             query={},
             body=body,
@@ -1214,12 +1271,12 @@ class GeneratedOperations:
         idempotency_key: Optional[str] = None,
         request_options: Optional[RequestOptions] = None,
     ) -> Dict[str, Any]:
-        """Top up the API balance (Stripe Checkout)
+        """Top up the API balance (checkout link)
 
-        Call this when the balance is too low (a 402 says so); the user pays at the checkout URL it answers. Initiate a Stripe Checkout session to top up the account's API dollar balance.
+        Call this when the balance is too low (a 402 says so); the user pays at the checkout URL it answers. Open a checkout to top up the account's API dollar balance.
 
         - `amount` *(required)* — Dollar amount (USD) to add. Must be between **$5** and **$1000** inclusive.
-        - Redirect the user to the returned `url` to complete payment, or use `session_id` with Stripe.js.
+        - Send the user to the returned `url`: Zebracat's checkout page, paid signed in to the account that owns the balance.
         - After successful payment, the balance is credited automatically via Stripe webhook (the purchase moves from `pending` to `completed`). This call does not credit the balance by itself.
 
         ``POST /api/v1/public/credit/purchase``
@@ -1247,7 +1304,7 @@ class GeneratedOperations:
 
         Call this to show how much the account's keys spent, in total and per key. Get a usage summary across all of the account's active API keys. Takes no parameters.
 
-        Returns the current shared dollar balance plus, for each active key, its total usage and activity timestamps. For per-request line items, use `GET /api/public/credits/usage/detail`.
+        Returns the current shared dollar balance plus, for each active key, its total usage and activity timestamps. For per-request line items, use `GET /api/public/credit/usage/detail`.
 
         ``GET /api/v1/public/credit/usage``
         """
@@ -2414,6 +2471,33 @@ class GeneratedOperations:
             request_options=request_options,
         )
 
+    def update_post(
+        self,
+        scheduling_id: int,
+        *,
+        caption: Union[str, NotGiven] = NOT_GIVEN,
+        hashtags: Union[List[str], NotGiven] = NOT_GIVEN,
+        extra_body: Optional[Dict[str, Any]] = None,
+        request_options: Optional[RequestOptions] = None,
+    ) -> Dict[str, Any]:
+        """Change a scheduled post's caption and hashtags
+
+        Changes the text of a post that has not gone out yet, on every platform it is scheduled for. Send `caption`, `hashtags` or both; a field you leave out keeps its value. The time, the video and the accounts stay the same, and a platform with its own caption in `platform_options` keeps it. If a platform refuses the change, nothing is changed.
+
+        ``PATCH /api/v1/public/scheduling/posts/{scheduling_id}``
+        """
+        body = {"caption": caption, "hashtags": hashtags}
+        if extra_body:
+            body.update(extra_body)
+        return self._request(
+            OPERATIONS["update_post"],
+            path={"scheduling_id": scheduling_id},
+            query={},
+            body=body,
+            idempotency_key=None,
+            request_options=request_options,
+        )
+
     def delete_post(
         self,
         scheduling_id: int,
@@ -3102,6 +3186,36 @@ class GeneratedOperations:
             OPERATIONS["list_video_presets"],
             path={},
             query={},
+            body=None,
+            idempotency_key=None,
+            request_options=request_options,
+        )
+
+    def price_video(
+        self,
+        *,
+        audio_mode: Union[Literal["narration", "dialogue", "silent"], NotGiven] = NOT_GIVEN,
+        media_type: Union[Literal["ai_video", "brainrot", "stock", "motion_graphics", "animation_3d"], NotGiven] = NOT_GIVEN,
+        model: Union[str, NotGiven] = NOT_GIVEN,
+        preset: Union[Literal["street_interview", "video_podcast", "ugc_ad", "ai_movie", "ai_debate", "fruit_drama", "pov_video", "product_showcase", "travel_video", "prompt-to-video", "ai-cartoon-video-generator", "ai-anime-video-generator", "ghibli-ai", "italian-brainrot-generator", "ai-animal-video-generator", "ai-cat-video-generator", "brainrot-video-generator", "subway-surfers-video-generator", "minecraft-parkour-generator"], NotGiven] = NOT_GIVEN,
+        quality: Union[Literal["quick", "balanced", "cinematic", "auto"], NotGiven] = NOT_GIVEN,
+        seconds: Union[float, NotGiven] = NOT_GIVEN,
+        request_options: Optional[RequestOptions] = None,
+    ) -> Price:
+        """Price a video without a key
+
+        Call this first to say what a video costs, before the user has an account: no key, no sign-in, nothing made or stored. `usd` is what an API key pays, `credits` what a signed-in account pays, from the same function as `GET /videos/{task_id}/quote`. It is an estimate for the length you give: a written plan is priced shot by shot, so its quote can differ by a few credits. Limited per IP address.
+
+        ```bash
+        curl -sS 'https://api.zebracat.ai/api/v1/public/video/price?seconds=30&quality=quick'
+        ```
+
+        ``GET /api/v1/public/video/price``
+        """
+        return self._request(
+            OPERATIONS["price_video"],
+            path={},
+            query={"audio_mode": audio_mode, "media_type": media_type, "model": model, "preset": preset, "quality": quality, "seconds": seconds},
             body=None,
             idempotency_key=None,
             request_options=request_options,
@@ -4544,6 +4658,7 @@ class GeneratedOperations:
         *,
         action: DraftActionActionEnum,
         text: Union[str, NotGiven] = NOT_GIVEN,
+        pick: Union[int, NotGiven] = NOT_GIVEN,
         extra_body: Optional[Dict[str, Any]] = None,
         request_options: Optional[RequestOptions] = None,
     ) -> Dict[str, Any]:
@@ -4553,7 +4668,7 @@ class GeneratedOperations:
 
         ``POST /api/v1/public/workflows/{workflow_id}/drafts/{draft_id}``
         """
-        body = {"action": action, "text": text}
+        body = {"action": action, "text": text, "pick": pick}
         if extra_body:
             body.update(extra_body)
         return self._request(
@@ -4793,7 +4908,9 @@ OPERATIONS: Dict[str, Operation] = {
     "get_api_key": Operation("get_api_key", "GET", "/api/v1/public/api_keys/{key_id}", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
     "update_api_key": Operation("update_api_key", "PATCH", "/api/v1/public/api_keys/{key_id}", body="json", paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
     "delete_api_key": Operation("delete_api_key", "DELETE", "/api/v1/public/api_keys/{key_id}", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
+    "reset_api_keys": Operation("reset_api_keys", "POST", "/api/v1/public/api_keys/reset", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
     "generate_music": Operation("generate_music", "POST", "/api/v1/public/audio/music", body="json", paid=True, replays_idempotency_key=False, deprecated=False, auth=True),
+    "use_own_song": Operation("use_own_song", "POST", "/api/v1/public/audio/song", body="json", paid=True, replays_idempotency_key=False, deprecated=False, auth=True),
     "generate_sound_effect": Operation("generate_sound_effect", "POST", "/api/v1/public/audio/sound-effects", body="json", paid=True, replays_idempotency_key=False, deprecated=False, auth=True),
     "list_avatars": Operation("list_avatars", "GET", "/api/v1/public/avatars", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
     "list_avatar_looks": Operation("list_avatar_looks", "GET", "/api/v1/public/avatars/{avatar_id}/looks", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
@@ -4864,6 +4981,7 @@ OPERATIONS: Dict[str, Operation] = {
     "disconnect_platform": Operation("disconnect_platform", "POST", "/api/v1/public/scheduling/disconnect", body="json", paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
     "create_post": Operation("create_post", "POST", "/api/v1/public/scheduling/posts", body="json", paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
     "get_post": Operation("get_post", "GET", "/api/v1/public/scheduling/posts/{scheduling_id}", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
+    "update_post": Operation("update_post", "PATCH", "/api/v1/public/scheduling/posts/{scheduling_id}", body="json", paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
     "delete_post": Operation("delete_post", "DELETE", "/api/v1/public/scheduling/posts/{scheduling_id}", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
     "list_posts": Operation("list_posts", "GET", "/api/v1/public/scheduling/posts/list", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
     "generate_script": Operation("generate_script", "POST", "/api/v1/public/script_generator", body="json", paid=True, replays_idempotency_key=False, deprecated=False, auth=True),
@@ -4884,6 +5002,7 @@ OPERATIONS: Dict[str, Operation] = {
     "list_languages": Operation("list_languages", "GET", "/api/v1/public/video/languages", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
     "list_video_models": Operation("list_video_models", "GET", "/api/v1/public/video/models", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
     "list_video_presets": Operation("list_video_presets", "GET", "/api/v1/public/video/presets", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=True),
+    "price_video": Operation("price_video", "GET", "/api/v1/public/video/price", body=None, paid=False, replays_idempotency_key=False, deprecated=False, auth=False),
     "list_prompt_styles": Operation("list_prompt_styles", "GET", "/api/v1/public/video/prompt_styles", body=None, paid=False, replays_idempotency_key=False, deprecated=True, auth=True),
     "script_to_video": Operation("script_to_video", "POST", "/api/v1/public/video/script", body="json", paid=True, replays_idempotency_key=True, deprecated=True, auth=True),
     "get_video_task_status": Operation("get_video_task_status", "GET", "/api/v1/public/video/status", body=None, paid=False, replays_idempotency_key=False, deprecated=True, auth=True),

@@ -56,6 +56,16 @@ def test_api_key_header_user_agent_and_request_id(stub, client):
     assert len(call.headers["x-request-id"]) == 32
 
 
+def test_a_price_and_a_changed_post_reach_their_routes(stub, client):
+    stub.on("GET", f"{API}/video/price", Reply(200, {"usd": "30.00", "credits": 150}))
+    stub.on("PATCH", f"{API}/scheduling/posts/7", Reply(200, {"success": True}))
+    assert client.price_video(seconds=30)["usd"] == "30.00"
+    client.update_post(7, caption="New words")
+    price, post = stub.calls()
+    assert price.query == {"seconds": ["30"]}
+    assert post.json() == {"caption": "New words"}
+
+
 def test_api_key_from_environment(stub, monkeypatch):
     monkeypatch.setenv("ZEBRACAT_API_KEY", "sk-env")
     stub.on("GET", f"{API}/account", Reply(200, {}))
