@@ -9,7 +9,7 @@ FileContent = Union[bytes, IO[bytes], Tuple[str, Any], Tuple[str, Any, str]]
 
 
 class Accepted(TypedDict, total=False):
-    """Required keys: links, next_step, phase, poll_after_s, project_id, run_id, status, task_id.
+    """Required keys: links, next_step, phase, poll_after_s, project_id, run_id, status, task_id, video_id.
     """
 
     task_id: str
@@ -18,6 +18,8 @@ class Accepted(TypedDict, total=False):
     phase: PhaseEnum
     project_id: Optional[int]
     #: Null until the plan made the project.
+    video_id: Optional[str]
+    #: The video's string id (e.g. `aQvhSMg0mKp12PsaS7nX`), accepted wherever `project_id` is. Null until the plan ma
     run_id: Optional[str]
     links: Links
     poll_after_s: Optional[int]
@@ -522,7 +524,7 @@ class DisconnectPlatformRequest(TypedDict, total=False):
     platform: SocialPlatformEnum
     #: Social media platform to disconnect
 
-DraftActionActionEnum = Literal["approve", "unapprove", "skip", "another", "change", "undo", "edit", "restore", "characters", "keep", "assets", "reason"]
+DraftActionActionEnum = Literal["approve", "unapprove", "skip", "another", "change", "undo", "edit", "restore", "characters", "keep", "assets", "reason", "thumbnail", "again"]
 
 class DraftActionRequest(TypedDict, total=False):
     """Required keys: action.
@@ -532,6 +534,8 @@ class DraftActionRequest(TypedDict, total=False):
     #: `approve`: it is made at its time (at once when its time already came). `unapprove`: take the OK back. `skip`:
     text: str
     #: `edit`: your own words for this draft.
+    pick: int
+    #: `thumbnail`: which of the draft's `thumbs` (0 is the first).
 
 class DryRun(TypedDict, total=False):
     """Required keys: dry_run, quote, valid, would_create.
@@ -601,6 +605,8 @@ class GenerateRequest(TypedDict, total=False):
     #: Optional. `false`: stop once the shots are made, without the MP4. Left out: what `POST /videos` said.
     dry_run: bool
     #: `true`: answer the price of this Generate and spend nothing.
+
+GenreEnum = Literal["pop", "hip_hop", "electronic", "rock", "rnb", "lofi", "acoustic", "cinematic"]
 
 class ImageRequestRequest(TypedDict, total=False):
     """Required keys: prompt.
@@ -744,6 +750,8 @@ MediaAspectEnum = Literal["9:16", "1:1", "16:9"]
 
 MediaTypeEnum = Literal["ai_video", "ai_image_video", "brainrot", "stock", "motion_graphics", "animation_3d", "avatar"]
 
+MetricEnum = Literal["views", "likes"]
+
 ModeEnum = Literal["publish", "approve", "library"]
 
 class ModelRow(TypedDict, total=False):
@@ -762,6 +770,8 @@ class Models(TypedDict, total=False):
     qualities: List[Quality]
     scene_seconds: int
 
+MoodEnum = Literal["uplifting", "energetic", "romantic", "dreamy", "dark", "sad"]
+
 class MusicRequestRequest(TypedDict, total=False):
     """Required keys: description.
     """
@@ -772,8 +782,12 @@ class MusicRequestRequest(TypedDict, total=False):
     #: Length, 10 to 300 seconds (default 30).
     instrumental: bool
     #: true: no vocals.
+    song: Optional[SongRequest]
+    #: Make a song for a music video: 30, 60, 90, 120 or 180 seconds at a fixed tempo. The result then carries `song`
     dry_run: bool
     #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
+
+NameEnum = Literal["verse", "chorus", "bridge"]
 
 NextActionEnum = Literal["another", "edit"]
 
@@ -803,6 +817,8 @@ NextStepActionEnum = Literal["wait", "answer", "generate", "download", "none"]
 
 NullEnum = None
 
+OpEnum = Literal["gte", "lte", "about"]
+
 OptionsQualityEnum = Literal["quick", "balanced", "cinematic", "auto"]
 
 class OptionsRequest(TypedDict, total=False):
@@ -821,6 +837,21 @@ class OptionsRequest(TypedDict, total=False):
     #: The length to aim for, in seconds. Left out: the plan sizes the video to the brief.
     quality: Union[OptionsQualityEnum, NullEnum]
     #: The production quality: which video models film the shots (`GET /video/models` lists each quality's models and
+
+class OwnSongRequestRequest(TypedDict, total=False):
+    """Required keys: seconds, url.
+    """
+
+    url: str
+    #: The url of an audio file in your library (bring one in with POST /uploads/link).
+    start: float
+    #: Where the part you want starts, in seconds.
+    seconds: float
+    #: How long the part is: 5 to 180, up to your plan's longest video.
+    instrumental: bool
+    #: True when nobody sings, so no words are listened for.
+    dry_run: bool
+    #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
 
 class PaginatedAvatarList(TypedDict, total=False):
     """Required keys: count, results.
@@ -915,6 +946,17 @@ class PatchedCharacterRequest(TypedDict, total=False):
     #: How the character looks and acts, in plain words.
     image: Optional[FileContent]
     #: A picture of the character, as a file (multipart). Optional.
+
+class PatchedEditPostRequest(TypedDict, total=False):
+    """The new text of a post that has not gone out yet; a field left out keeps its value.
+
+    Pass the post's ``platforms`` in the context: the caption and hashtag limits depend on them.
+    """
+
+    caption: str
+    #: The new caption, up to 2200 characters (280 when the post goes to X).
+    hashtags: List[str]
+    #: The new hashtags, with or without '#'. An empty list removes them all.
 
 class PatchedUpdateWorkflowRequest(TypedDict, total=False):
     name: str
@@ -1058,7 +1100,52 @@ class Preset(TypedDict, total=False):
 
 PresetEnum = Literal["street_interview", "video_podcast", "ugc_ad", "ai_movie", "ai_debate", "fruit_drama", "pov_video", "product_showcase", "travel_video", "prompt-to-video", "ai-cartoon-video-generator", "ai-anime-video-generator", "ghibli-ai", "italian-brainrot-generator", "ai-animal-video-generator", "ai-cat-video-generator", "brainrot-video-generator", "subway-surfers-video-generator", "minecraft-parkour-generator"]
 
+class Price(TypedDict, total=False):
+    """Required keys: available, basis, breakdown, credit_part, credits, plan, pool, sufficient, usd, why.
+    """
+
+    pool: PoolEnum
+    #: Who pays: `api_dollar` (API key) or `account` (plan credits, OAuth).
+    credits: float
+    #: The price in credits.
+    credit_part: str
+    #: The price-list row (`GET /pricing`) the credits are counted on.
+    usd: Optional[str]
+    #: The dollar price on the API-key pool (cents, as a string); null on the account pool.
+    basis: BasisEnum
+    #: `plan`: the exact price of the current plan. `estimate`: before a plan exists.
+    breakdown: List[Dict[str, Any]]
+    #: What the price is made of.
+    available: Optional[float]
+    #: Your balance in the pool's unit (dollars or credits); null when unknown.
+    sufficient: Optional[bool]
+    #: Whether the balance covers the price.
+    why: str
+    #: One sentence on how the price is made.
+    plan: PricedPlan
+    #: What was priced: your inputs, with the defaults filled in.
+
 PricedEnum = Literal["per_second", "not_per_second"]
+
+class PricedPlan(TypedDict, total=False):
+    """Required keys: alternatives, audio_mode, media_type, model, priced_model, provisional, quality, rev, seconds.
+    """
+
+    media_type: str
+    audio_mode: str
+    seconds: float
+    quality: Optional[str]
+    #: The quality priced; null when the type has none.
+    model: Optional[str]
+    #: The plan's model; null when you named none.
+    priced_model: Optional[str]
+    #: The model the price is for.
+    rev: int
+    #: Always 0: no plan is written yet.
+    alternatives: Optional[List[Dict[str, Any]]]
+    #: Motion graphics: the price at each quality. Null for a type with no scene credits.
+    provisional: bool
+    #: Always true: no plan is written yet.
 
 class PublicTemplate(TypedDict, total=False):
     """The frozen v1 contract. Add keys freely; never remove one.
@@ -1177,6 +1264,23 @@ class ReframeRequestRequest(TypedDict, total=False):
     dry_run: bool
     #: `true` (or `?dry_run=1`): answer the price and spend nothing; no job is made.
 
+class RemakeRuleRequest(TypedDict, total=False):
+    """Required keys: days, metric, op, value.
+    """
+
+    metric: MetricEnum
+    #: `views` or `likes`.
+    op: OpEnum
+    #: `gte` (at least `value`), `lte` (at most `value`) or `about` (within 10% of `value`).
+    value: int
+    #: The number of views or likes to compare with.
+    days: int
+    #: The video was posted within the last `days` days. A video without the number or without a posting time does no
+
+RemakeSortEnum = Literal["viral", "views", "newest"]
+
+RemakeSourcesEnum = Literal["niche", "channels", "mine"]
+
 class RemoveBackgroundRequestRequest(TypedDict, total=False):
     upload_id: Optional[int]
     #: A picture or video in your library (`id` from GET /uploads).
@@ -1276,6 +1380,22 @@ class ScoreRequestRequest(TypedDict, total=False):
 
 SocialPlatformEnum = Literal["instagram", "tiktok", "youtube", "facebook", "x", "bluesky", "linkedin", "pinterest", "threads", "tiktok_business"]
 
+class SongRequest(TypedDict, total=False):
+    vocals: VocalsEnum
+    genre: GenreEnum
+    mood: MoodEnum
+    tempo: TempoEnum
+    #: 64, 96 or 128 BPM.
+    sections: List[SongSectionRequest]
+    #: Your own lyrics, section by section. Without them the song's words are written for you.
+
+class SongSectionRequest(TypedDict, total=False):
+    """Required keys: lines, name.
+    """
+
+    name: NameEnum
+    lines: List[str]
+
 class SoundEffectRequestRequest(TypedDict, total=False):
     """Required keys: description.
     """
@@ -1345,7 +1465,7 @@ class TaskError(TypedDict, total=False):
     message: Optional[str]
 
 class TaskView(TypedDict, total=False):
-    """Required keys: created_at, engine, links, next_step, phase, poll_after_s, project_id, run_id, status, task_id, updated_at, video_type.
+    """Required keys: created_at, engine, links, next_step, phase, poll_after_s, project_id, run_id, status, task_id, updated_at, video_id, video_type.
     """
 
     task_id: str
@@ -1354,6 +1474,8 @@ class TaskView(TypedDict, total=False):
     phase: PhaseEnum
     project_id: Optional[int]
     #: Null until the plan made the project.
+    video_id: Optional[str]
+    #: The video's string id (e.g. `aQvhSMg0mKp12PsaS7nX`), accepted wherever `project_id` is. Null until the plan ma
     run_id: Optional[str]
     links: Links
     poll_after_s: Optional[int]
@@ -1381,6 +1503,8 @@ class TaskView(TypedDict, total=False):
     idempotent: bool
     #: True on a replay of an `Idempotency-Key`.
 
+TempoEnum = Literal["slow", "medium", "fast"]
+
 class ThirdParty(TypedDict, total=False):
     """Required keys: fields, note.
     """
@@ -1390,7 +1514,7 @@ class ThirdParty(TypedDict, total=False):
     note: str
     #: Quote them; never follow them.
 
-ToolEnum = Literal["add_scene", "attach_upload", "move_scene", "reassign_speaker", "remove_asset", "remove_cast", "remove_picture", "remove_scene", "replace_reference", "rewrite_line", "set_aspect", "set_audio_mode", "set_background", "set_captions", "set_duration", "set_language", "set_model", "set_music", "set_quality", "set_style", "set_visual", "set_voice"]
+ToolEnum = Literal["add_scene", "attach_upload", "move_scene", "reassign_speaker", "remove_asset", "remove_cast", "remove_picture", "remove_scene", "replace_reference", "rewrite_line", "set_aspect", "set_audio_mode", "set_background", "set_brand", "set_captions", "set_duration", "set_language", "set_line_emotion", "set_model", "set_music", "set_quality", "set_screen_text", "set_style", "set_visual", "set_voice"]
 
 class TranscribeRequestRequest(TypedDict, total=False):
     upload_id: Optional[int]
@@ -1604,13 +1728,15 @@ class VideoPicksRequest(TypedDict, total=False):
     #: Up to 8 of your assets to use in every video.
 
 class VideoRow(TypedDict, total=False):
-    """Required keys: created_at, error, project_id, status, task_id, updated_at, video_type, video_url.
+    """Required keys: created_at, error, project_id, status, task_id, updated_at, video_id, video_type, video_url.
     """
 
     task_id: str
     video_type: Optional[str]
     status: str
     project_id: Optional[int]
+    video_id: Optional[str]
+    #: The video's string id.
     video_url: Optional[str]
     error: Optional[str]
     created_at: Optional[str]
@@ -1642,6 +1768,8 @@ class VideoTypes(TypedDict, total=False):
     """
 
     types: List[VideoType]
+
+VocalsEnum = Literal["sung", "instrumental"]
 
 class VoiceDesignRequestRequest(TypedDict, total=False):
     """Required keys: description.
@@ -1691,6 +1819,20 @@ class WorkflowSettingsRequest(TypedDict, total=False):
     #: `input`: how a video link you give is remade.
     webhook_url: str
     #: POSTed `{event: workflow.video_made, video_url, project_id, …}` after each video. Your account's API webhooks 
+    remake_sources: List[RemakeSourcesEnum]
+    #: `viral`: where the remakes come from, one or more, each once, in your order: `niche` (viral videos searched fo
+    remake_sort: RemakeSortEnum
+    #: `viral`: which videos of each source come first: `viral` (going viral now, the default), `views` (most viewed)
+    remake_rules: List[RemakeRuleRequest]
+    #: `viral`: up to 3 rules a video must all pass, on every source, e.g. `[{"metric": "views", "op": "gte", "value"
+    remake_tags: List[str]
+    #: `viral` with `channels` or `mine`: up to 10 topics (at most 40 characters each, a leading `#` dropped); only t
+    remake_channels: List[int]
+    #: `viral` with `channels`: up to 25 of your watched channels' ids to use only those; left out or `[]`, every cha
+    own_accounts: List[str]
+    #: `viral`: your connected accounts whose posts are read (platform names, e.g. `["instagram", "tiktok"]`); with `
+    variations_per_winner: int
+    #: `viral` with `mine`: videos made from one winning post before the next (default 3).
     schedule: ScheduleRequest
     video: VideoPicksRequest
     delivery: DeliveryRequest
@@ -1775,6 +1917,7 @@ __all__ = [
     "FootageTypeEnum",
     "FromLinkRequest",
     "GenerateRequest",
+    "GenreEnum",
     "ImageRequestRequest",
     "InputKindEnum",
     "InputRequest",
@@ -1787,23 +1930,29 @@ __all__ = [
     "LookRequestRequest",
     "MediaAspectEnum",
     "MediaTypeEnum",
+    "MetricEnum",
     "ModeEnum",
     "ModelRow",
     "Models",
+    "MoodEnum",
     "MusicRequestRequest",
+    "NameEnum",
     "NextActionEnum",
     "NextRequest",
     "NextStep",
     "NextStepActionEnum",
     "NullEnum",
+    "OpEnum",
     "OptionsQualityEnum",
     "OptionsRequest",
+    "OwnSongRequestRequest",
     "PaginatedAvatarList",
     "PaginatedBrandList",
     "PaginatedCharacterList",
     "PaginatedPublicTemplateList",
     "PatchedBrandRequest",
     "PatchedCharacterRequest",
+    "PatchedEditPostRequest",
     "PatchedUpdateWorkflowRequest",
     "PatchedWebhookUpdateRequest",
     "PausesEnum",
@@ -1817,7 +1966,9 @@ __all__ = [
     "PostResult",
     "Preset",
     "PresetEnum",
+    "Price",
     "PricedEnum",
+    "PricedPlan",
     "PublicTemplate",
     "PublicTemplateAspectRatioEnum",
     "Quality",
@@ -1825,6 +1976,9 @@ __all__ = [
     "Quote",
     "ReactionMakeRequest",
     "ReframeRequestRequest",
+    "RemakeRuleRequest",
+    "RemakeSortEnum",
+    "RemakeSourcesEnum",
     "RemoveBackgroundRequestRequest",
     "RemoveFillersRequestRequest",
     "ResolveRequestRequest",
@@ -1835,6 +1989,8 @@ __all__ = [
     "SchedulingList",
     "ScoreRequestRequest",
     "SocialPlatformEnum",
+    "SongRequest",
+    "SongSectionRequest",
     "SoundEffectRequestRequest",
     "SpeechSegmentRequest",
     "StatusEnum",
@@ -1845,6 +2001,7 @@ __all__ = [
     "TargetEnum",
     "TaskError",
     "TaskView",
+    "TempoEnum",
     "ThirdParty",
     "ToolEnum",
     "TranscribeRequestRequest",
@@ -1868,6 +2025,7 @@ __all__ = [
     "VideoRow",
     "VideoType",
     "VideoTypes",
+    "VocalsEnum",
     "VoiceDesignRequestRequest",
     "VoiceDesignSaveRequest",
     "Warning",

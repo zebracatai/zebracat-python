@@ -11,7 +11,7 @@ Python 3.9 or newer. One dependency: `httpx`.
 
 ## Quickstart
 
-Create an API key at <https://zebracat.ai/api> and export it:
+Create an API key at <https://studio.zebracat.ai/developers> and export it:
 
 ```bash
 export ZEBRACAT_API_KEY=sk-...
@@ -21,6 +21,9 @@ export ZEBRACAT_API_KEY=sk-...
 from zebracat import Zebracat
 
 client = Zebracat()  # reads ZEBRACAT_API_KEY
+
+# 0. About what a 30-second video costs. Nothing is made or spent.
+print(client.price_video(seconds=30)["usd"])
 
 # 1. Plan a video. Planning is free; nothing is charged until you generate.
 video = client.create_video(

@@ -127,6 +127,7 @@ OPERATION_IDS = [
     "pause_workflow",
     "plan_ad_variants",
     "plan_videos",
+    "price_video",
     "purchase_credits",
     "quote_video",
     "reframe_video",
@@ -134,6 +135,7 @@ OPERATION_IDS = [
     "remove_filler_words",
     "rename_cloned_voice",
     "rename_project",
+    "reset_api_keys",
     "resolve_template",
     "resume_workflow",
     "run_workflow",
@@ -155,9 +157,11 @@ OPERATION_IDS = [
     "update_brand_by_id",
     "update_character",
     "update_glossary",
+    "update_post",
     "update_webhook",
     "update_workflow",
     "upload_file",
     "upload_to_link",
-    "upscale_media"
+    "upscale_media",
+    "use_own_song"
 ]
