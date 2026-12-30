@@ -10,7 +10,7 @@ import random
 import threading
 import time
 import uuid
-from typing import TYPE_CHECKING, Any, Callable, Dict, Mapping, Optional, Tuple, Union, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, Literal, Mapping, Optional, Tuple, Union, cast
 from urllib.parse import quote, unquote, urlsplit
 
 import httpx
@@ -27,6 +27,7 @@ from ._errors import (
     message_of,
 )
 from ._generated.operations import GeneratedOperations
+from ._oauth import StoredSignIn
 from ._types import NotGiven, Operation, RequestOptions
 from ._version import __version__
 
@@ -48,14 +49,26 @@ _STOP_PHASES = frozenset({"completed", "plan_ready", "needs_input"})
 _FAILED_PHASES = frozenset({"failed", "cancelled"})
 
 
+_NO_CREDENTIALS = """No credentials. Use one of:
+  - an API key: Zebracat(api_key=…), or set ZEBRACAT_API_KEY
+  - your Zebracat account: run `python -m zebracat login` once, then Zebracat(auth="account")
+  - your app's own OAuth token: Zebracat(access_token=…), a string or a function that returns one"""
+
+
+def resolve_base_url(base_url: Optional[str]) -> str:
+    return (base_url or os.environ.get("ZEBRACAT_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+
+
 class Zebracat(GeneratedOperations):
     """Client for the Zebracat public API.
 
-    Authenticate with an API key (``X-API-KEY``, billed from the API balance) or an OAuth access token
-    (``Authorization: Bearer zoa_…``, billed from the account's plan credits)::
+    Authenticate with an API key (``X-API-KEY``, billed from the API balance), the sign-in stored on this computer,
+    or an OAuth access token (``Authorization: Bearer zoa_…``, billed from the account's plan credits)::
 
         client = Zebracat()                                   # reads ZEBRACAT_API_KEY
         client = Zebracat(api_key="sk-…")
+        client = Zebracat(auth="account")                     # after `python -m zebracat login`
+        client = Zebracat(access_token=get_token)             # a function, called before each request
         client = Zebracat(access_token="zoa_…", refresh_token="zor_…", client_id="…",
                           on_token_refresh=save_tokens)        # refreshes once on a 401
 
@@ -66,7 +79,8 @@ class Zebracat(GeneratedOperations):
         self,
         api_key: Optional[str] = None,
         *,
-        access_token: Optional[str] = None,
+        auth: Optional[Literal["account"]] = None,
+        access_token: Union[str, Callable[[], str], None] = None,
         refresh_token: Optional[str] = None,
         client_id: Optional[str] = None,
         client_secret: Optional[str] = None,
@@ -78,14 +92,19 @@ class Zebracat(GeneratedOperations):
         default_headers: Optional[Mapping[str, str]] = None,
         http_client: Optional[httpx.Client] = None,
     ) -> None:
-        if api_key is None and access_token is None:
+        if auth is not None:
+            if auth != "account":
+                raise ZebracatError(f'Unknown auth {auth!r}: the only value is "account", the sign-in on this computer.')
+            if api_key is not None or access_token is not None or refresh_token is not None:
+                raise ZebracatError('auth="account" uses the stored sign-in: pass it without api_key or a token.')
+        elif api_key is None and access_token is None:
             api_key = os.environ.get("ZEBRACAT_API_KEY") or None
         if api_key and access_token:
             raise ZebracatError("Pass either api_key or access_token, not both.")
-        if not api_key and not access_token:
-            raise ZebracatError(
-                "No credentials: pass api_key=… (or set ZEBRACAT_API_KEY), or access_token=… for OAuth."
-            )
+        if not api_key and not access_token and auth is None:
+            raise ZebracatError(_NO_CREDENTIALS)
+        if refresh_token and callable(access_token):
+            raise ZebracatError("Pass refresh_token with an access_token string: a function returns fresh tokens itself.")
         if refresh_token and not client_id:
             raise ZebracatError("refresh_token needs the OAuth client_id it was issued to.")
         self.api_key = api_key
@@ -94,7 +113,7 @@ class Zebracat(GeneratedOperations):
         self.client_id = client_id
         self.client_secret = client_secret
         self.on_token_refresh = on_token_refresh
-        self.base_url = (base_url or os.environ.get("ZEBRACAT_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+        self.base_url = resolve_base_url(base_url)
         self.timeout = timeout
         self.max_retries = max_retries
         #: A 429 or 5xx asking to wait longer than this (seconds) is raised instead of slept through.
@@ -102,6 +121,13 @@ class Zebracat(GeneratedOperations):
         self._default_headers = dict(default_headers or {})
         self._http = http_client or httpx.Client(follow_redirects=False)
         self._owns_http = http_client is None
+        self._stored: Optional[StoredSignIn] = None
+        if auth is not None:
+            try:
+                self._stored = StoredSignIn(self.base_url, self._http)
+            except ZebracatError:
+                self.close()
+                raise
         self._refresh_lock = threading.Lock()
         # Test seams: replaced by the test suite to skip real waiting.
         self._sleep: Callable[[float], None] = time.sleep
@@ -121,10 +147,26 @@ class Zebracat(GeneratedOperations):
 
     # ------------------------------------------------------------------ requests
 
+    @property
+    def auth_kind(self) -> Literal["api_key", "account"]:
+        """What pays: ``"api_key"`` spends the API dollar balance, ``"account"`` the plan's credit."""
+        if self._stored is not None:
+            return self._stored.kind
+        return "api_key" if self.api_key else "account"
+
     def _auth_headers(self) -> Dict[str, str]:
+        if self._stored is not None:
+            return self._stored.headers()
         if self.api_key:
             return {"X-API-KEY": self.api_key}
-        return {"Authorization": f"Bearer {self.access_token}"}
+        token = self.access_token
+        if callable(token):
+            answer = token()
+            token = answer.strip() if isinstance(answer, str) else ""
+            # Checked here: the HTTP library quotes a header it cannot send in its error, and that would print it.
+            if not (token and token.isascii() and token.isprintable()):
+                raise ZebracatError("The access_token function must return the token as a string.")
+        return {"Authorization": f"Bearer {token}"}
 
     @staticmethod
     def _safe_to_resend(op: Operation) -> bool:
@@ -162,13 +204,13 @@ class Zebracat(GeneratedOperations):
         attempt = 0
         refreshed = False
         while True:
-            sent_token = self.access_token
+            auth_headers = self._auth_headers() if op.auth else {}
             try:
                 response = self._http.request(
                     op.method,
                     url,
                     params=params,
-                    headers={**headers, **(self._auth_headers() if op.auth else {})},
+                    headers={**headers, **auth_headers},
                     timeout=timeout,
                     **content,
                 )
@@ -186,9 +228,13 @@ class Zebracat(GeneratedOperations):
                     continue
                 raise APIConnectionError(f"{op.method} {op.path} failed: {exc}", request_id=request_id) from exc
 
-            if response.status_code == 401 and op.auth and self.refresh_token and not refreshed:
+            sent_token = auth_headers.get("Authorization", "")[len("Bearer "):]
+            if response.status_code == 401 and sent_token and not refreshed and (self._stored or self.refresh_token):
                 refreshed = True
-                self._refresh(sent_token)
+                if self._stored:
+                    self._stored.refresh(sent_token)
+                else:
+                    self._refresh(sent_token)
                 continue
             if response.status_code in RETRY_STATUSES and attempt < max_retries:
                 if response.status_code == 429 or self._safe_to_resend(op):
