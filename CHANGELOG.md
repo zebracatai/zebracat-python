@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-30)
 
 ### Added
 - Sign in with your Zebracat account: `python -m zebracat login` (or `zebracat.login()`) opens a Zebracat page in your
