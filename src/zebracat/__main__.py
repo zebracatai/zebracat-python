@@ -50,7 +50,8 @@ def _logout() -> None:
     if logout():
         print("Signed out.")
     else:
-        print("Signed out on this computer. The server did not confirm it: check Connected apps in your Zebracat settings.")
+        print("Signed out on this computer. The server did not confirm it: remove it under Developers → Connected apps "
+              "on studio.zebracat.ai.")
     if os.environ.get("ZEBRACAT_API_KEY"):
         print("Note: ZEBRACAT_API_KEY is still set, and Zebracat() uses it.")
 
