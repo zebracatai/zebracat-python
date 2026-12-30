@@ -11,6 +11,10 @@ class ZebracatError(Exception):
     request_id: Optional[str] = None
 
 
+class SignInError(ZebracatError):
+    """Nobody is signed in on this computer, the stored sign-in cannot be used, or a login did not finish."""
+
+
 class APIConnectionError(ZebracatError):
     """The request never got an HTTP answer (DNS, refused connection, reset, timeout)."""
 

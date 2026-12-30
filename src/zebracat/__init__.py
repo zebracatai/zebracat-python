@@ -13,11 +13,13 @@ from ._errors import (
     NotFoundError,
     PermissionDeniedError,
     RateLimitError,
+    SignInError,
     VideoFailedError,
     WaitTimeoutError,
     ZebracatError,
 )
 from ._generated import types
+from ._login import login, logout, whoami
 from ._types import NOT_GIVEN, NotGiven, RequestOptions
 from ._version import __version__
 
@@ -37,10 +39,14 @@ __all__ = [
     "PermissionDeniedError",
     "RateLimitError",
     "RequestOptions",
+    "SignInError",
     "VideoFailedError",
     "WaitTimeoutError",
     "Zebracat",
     "ZebracatError",
     "__version__",
+    "login",
+    "logout",
     "types",
+    "whoami",
 ]
