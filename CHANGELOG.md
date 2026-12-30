@@ -1,6 +1,22 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.4.0 (unreleased)
+
+### Added
+- Sign in with your Zebracat account: `python -m zebracat login` (or `zebracat.login()`) opens a Zebracat page in your
+  browser, and `Zebracat(auth="account")` then uses that sign-in and spends your plan's credit. The same login also
+  takes an API key. The sign-in is shared with the Zebracat CLI.
+- `zebracat.logout()` and `zebracat.whoami()`, also as `python -m zebracat logout` and `whoami`.
+- `access_token` takes a function that returns a token, called before each request.
+- `client.auth_kind` says what pays: `"api_key"` or `"account"`.
+- `SignInError`, for a missing sign-in or a login that did not finish.
+
+### Changed
+- The error for missing credentials names every way to sign in.
+
+API keys and `ZEBRACAT_API_KEY` work as before.
+
+## 0.3.0 (2026-12-29)
 
 ### Added
 - Regenerated from the live OpenAPI document (161 operations, was 157). New methods:

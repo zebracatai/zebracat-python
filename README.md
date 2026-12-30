@@ -11,7 +11,7 @@ Python 3.9 or newer. One dependency: `httpx`.
 
 ## Quickstart
 
-Create an API key at <https://studio.zebracat.ai/developers> and export it:
+Create an API key at <https://studio.zebracat.ai/developers> and export it, or [sign in](#sign-in) with your account:
 
 ```bash
 export ZEBRACAT_API_KEY=sk-...
@@ -72,12 +72,24 @@ video = client.translate_video(video_url=stored["url"], target_language="es")
 
 `use` is `picture`, `translate`, `clone`, `swap` or `voice_clone`; it sets the accepted types and the size cap.
 
-## Authentication
+## Sign in
+
+| You have | Write | Videos spend |
+|---|---|---|
+| an API key | `Zebracat()` with `ZEBRACAT_API_KEY` set, or `Zebracat(api_key="sk-...")` | your API dollar balance |
+| a Zebracat account | `python -m zebracat login` once, then `Zebracat(auth="account")` | your plan's credit |
+| an app with its own OAuth | `Zebracat(access_token=get_token)` | the plan credit of the person who signed in |
+
+`python -m zebracat login` asks how to sign in: with your account, on a Zebracat page in your browser, or with an API
+key (hidden). Over SSH it prints a link and takes the code that page shows. In a notebook, call `zebracat.login()`.
+`logout` and `whoami` work the same two ways. The sign-in is stored in `~/.zebracat/credentials.json`, shared with the
+Zebracat CLI, and renewed by itself. A program uses it only with `auth="account"`; for servers and CI, use an API key.
+
+`access_token` is a string or a function called before each request. To let the client renew a token itself, pass the
+string with its refresh token:
 
 ```python
-Zebracat(api_key="sk-...")                 # X-API-KEY, billed from the API balance
-
-Zebracat(                                  # OAuth: Authorization: Bearer zoa_..., billed from plan credits
+Zebracat(
     access_token="zoa_...",
     refresh_token="zor_...",
     client_id="your-oauth-client-id",
@@ -86,10 +98,11 @@ Zebracat(                                  # OAuth: Authorization: Bearer zoa_..
 )
 ```
 
-With a refresh token, a `401` makes the client swap it for a new pair once (`POST /api/oauth/token`, the API rotates
-both tokens) and repeat the call. `on_token_refresh` receives the new tokens so you can store them.
+A `401` then swaps the refresh token for a new pair once (the API replaces both) and repeats the call;
+`on_token_refresh` receives the new tokens so you can store them.
 
-`ZEBRACAT_BASE_URL` (or `base_url=`) points the client at another server.
+`ZEBRACAT_BASE_URL` (or `base_url=`) points the client at another server. A stored sign-in goes only to the server it
+was made for.
 
 ## Retries
 
@@ -160,6 +173,7 @@ except APIError as e:
 | 429 | `RateLimitError` (`retry_after`) |
 | 5xx | `InternalServerError` |
 | no answer | `APIConnectionError`, `APITimeoutError` |
+| not signed in, or a login that did not finish | `SignInError` |
 
 `request_id` is the id to quote to support: the API's `request_id` (also the `X-Request-ID` header). The SDK sends
 an `X-Request-ID` of its own on every call, so even a connection error has one.

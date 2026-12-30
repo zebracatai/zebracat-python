@@ -8,6 +8,15 @@ from stub_server import StubServer
 from zebracat import Zebracat
 
 
+@pytest.fixture(autouse=True)
+def own_home(tmp_path, monkeypatch) -> None:
+    """No test reads or changes the sign-in or the environment of the person who runs it."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    for name in ("ZEBRACAT_API_KEY", "ZEBRACAT_BASE_URL", "SSH_CONNECTION", "SSH_TTY"):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def stub() -> Iterator[StubServer]:
     with StubServer() as server:
